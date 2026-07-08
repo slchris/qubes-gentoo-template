@@ -1,0 +1,4 @@
+# build artifacts (packaged overlay tar, rendered config)
+build-artifacts/
+portage-config/rendered/
+.DS_Store
