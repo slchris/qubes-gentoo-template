@@ -1,34 +1,23 @@
-# These settings were set by the catalyst build script that automatically
-# built this stage.
-# Please consult /usr/share/portage/config/make.conf.example for a more
-# detailed example.
+# Minimal make.conf for BUILDING a Qubes Gentoo template.
+#
+# Deliberately minimal — matches upstream builder-gentoo's approach: no global
+# USE flags, no hardware-specific settings. USE is controlled by the profile plus
+# scripts/package.use/* in builder-gentoo, NOT by a personal USE string here.
+# Only mirrors + the few essentials belong in a template build. @VAR@ placeholders
+# are filled from config/build.conf by render-config.sh.
+
 COMMON_FLAGS="-O2 -pipe"
 CFLAGS="${COMMON_FLAGS}"
 CXXFLAGS="${COMMON_FLAGS}"
-FCFLAGS="${COMMON_FLAGS}"
-FFLAGS="${COMMON_FLAGS}"
 
-# NOTE: This stage was built with the bindist USE flag enabled
-
-# This sets the language of build output to English.
-# Please keep this setting intact when reporting bugs.
+# Build output in English (keep for readable logs / bug reports).
 LC_MESSAGES=C.UTF-8
 
-
-# The following licence is required.
-ACCEPT_LICENSE="*"
-# Additional USE flags supplementary to those specified by the current profile.
-SYSTEM="tpm systemd secureboot vaapi qrcode systemd-boot cryptsetup brightness modemmanager"
-DESKTOP="emoji user-session cjk"
-NOO="-vlc -gnome -gnome-shell -kwallet -accessibility -telemetry -semantic-desktop -handbook"
-ELSE="vim-syntax git bash-completion"
-USE="${SYSTEM} ${DESKTOP} ${NOO} ${ELSE}"
-# Use the 'stable' branch - 'testing' no longer required for Gnome 3.
-# NB, amd64 is correct for both Intel and AMD 64-bit CPUs
 ACCEPT_KEYWORDS="amd64"
-# Mirrors
+ACCEPT_LICENSE="*"
+
+# No hardware assumptions in a template — leave graphics/video empty.
+VIDEO_CARDS=""
+
+# China mirrors (from build.conf).
 GENTOO_MIRRORS="@GENTOO_MIRROR@"
-# Videos card
-VIDEO_CARDS="intel"
-# ABI Version
-ABI_X86="64"
