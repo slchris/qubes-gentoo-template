@@ -33,15 +33,17 @@ cat > /etc/pip.conf <<EOF
 index-url = ${BUILDER_PIP_INDEX}
 EOF
 
-echo "==> Configuring container registry mirror ${BUILDER_REGISTRY_MIRROR}"
-install -d /etc/containers
-cat > /etc/containers/registries.conf.d/99-china-mirror.conf <<EOF
-[[registry]]
-prefix = "docker.io"
-location = "docker.io"
-  [[registry.mirror]]
-  location = "${BUILDER_REGISTRY_MIRROR#https://}"
-EOF
+echo "==> Configuring container registry mirrors (China)"
+install -d /etc/containers/registries.conf.d
+# Emit one [[registry]] block per upstream=mirror pair from BUILDER_REGISTRY_MIRRORS.
+{
+    for pair in ${BUILDER_REGISTRY_MIRRORS}; do
+        upstream="${pair%%=*}"; mirror="${pair##*=}"
+        printf '[[registry]]\nprefix = "%s"\nlocation = "%s"\n  [[registry.mirror]]\n  location = "%s"\n\n' \
+            "$upstream" "$upstream" "$mirror"
+    done
+} > /etc/containers/registries.conf.d/99-china-mirror.conf
+echo "    docker.io -> ${BUILDER_DOCKERIO_MIRROR} (+ gcr/ghcr/quay/mcr/k8s)"
 
 echo "==> Installing builderv2 dependencies"
 dnf install -y git podman python3 python3-pip
