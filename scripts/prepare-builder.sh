@@ -50,8 +50,35 @@ dnf install -y git podman python3 python3-pip
 
 if [ -d /home/user/qubes-builderv2 ]; then
     echo "==> Installing dependencies-fedora.txt"
-    dnf install -y $(grep -vE '^\s*#|^\s*$' /home/user/qubes-builderv2/dependencies-fedora.txt) || true
+    # NOTE: the fedora `docker` pkg resolves to moby-engine and CONFLICTS with
+    # podman-docker — skip it (builderv2 uses podman, not the docker daemon).
+    dnf install -y acl $(grep -vE '^\s*#|^\s*$|^docker$' /home/user/qubes-builderv2/dependencies-fedora.txt) || true
     dnf install -y $(grep -vE '^\s*#|^\s*$' /home/user/qubes-builderv2/dependencies-fedora-qubes-executor.txt) || true
 fi
 
-echo "==> Builder prepared (dnf/pip/registry -> China mirrors, deps installed)."
+echo "==> Persisting podman rootful-socket access for the unprivileged user"
+# The Gentoo template build mounts /dev inside a PRIVILEGED container for the
+# chroot, which ROOTLESS podman can't do — so builderv2 must talk to the ROOTFUL
+# podman API socket. Two things block the unprivileged `user` after every AppVM
+# reboot (root fs + /run reset), so persist both IN THE TEMPLATE:
+#   1. /run/podman is 0700 root and the socket is root/root — grant `user` an ACL
+#      to traverse the dir and rw the socket, re-applied on every socket (re)start.
+#   2. builderv2's copy_in/out shell out to a bare `podman cp` that defaults to the
+#      rootless store; point the CLI at the same rootful socket via CONTAINER_HOST.
+systemctl enable podman.socket || true
+mkdir -p /etc/systemd/system/podman.socket.d
+cat > /etc/systemd/system/podman.socket.d/10-acl-user.conf <<'EOF'
+[Socket]
+ExecStartPost=-/usr/bin/setfacl -m u:user:x /run/podman
+ExecStartPost=-/usr/bin/setfacl -m u:user:rw /run/podman/podman.sock
+EOF
+cat > /etc/profile.d/99-container-host.sh <<'EOF'
+export CONTAINER_HOST="unix:///run/podman/podman.sock"
+EOF
+chmod 0644 /etc/profile.d/99-container-host.sh
+
+echo "==> Setting SELinux to permissive (chroot overlay on the private volume"
+echo "    otherwise trips 'cannot apply additional memory protection')"
+sed -i 's/^SELINUX=.*/SELINUX=permissive/' /etc/selinux/config 2>/dev/null || true
+
+echo "==> Builder prepared (dnf/pip/registry -> China mirrors, deps + podman socket + SELinux)."
